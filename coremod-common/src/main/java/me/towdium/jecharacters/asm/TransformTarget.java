@@ -2,16 +2,30 @@ package me.towdium.jecharacters.asm;
 
 import org.objectweb.asm.tree.MethodNode;
 
+import java.util.regex.Pattern;
+
 public class TransformTarget {
 
     private final String owner;
     private final String methodName;
     private final String methodDesc;
+    private final Pattern methodPattern;
 
     public TransformTarget(String owner, String methodName, String methodDesc) {
         this.owner = owner;
         this.methodName = methodName;
         this.methodDesc = methodDesc;
+        this.methodPattern = methodName.contains("*") ? compileWildcard(methodName) : null;
+    }
+
+    private static Pattern compileWildcard(String methodName) {
+        String[] parts = methodName.split("\\*", -1);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(".*");
+            sb.append(Pattern.quote(parts[i]));
+        }
+        return Pattern.compile(sb.toString());
     }
 
     public static TransformTarget of(String target) {
@@ -36,8 +50,13 @@ public class TransformTarget {
     }
 
     public boolean matches(String owner, MethodNode methodNode) {
-        return this.owner.equals(owner) & methodNode.name.equals(methodName)
-                && methodNode.desc.equals(methodDesc);
+        if (!this.owner.equals(owner)) return false;
+        if (methodPattern != null) {
+            if (!methodPattern.matcher(methodNode.name).matches()) return false;
+        } else {
+            if (!methodNode.name.equals(methodName)) return false;
+        }
+        return methodNode.desc.equals(methodDesc);
     }
 
     @Override
